@@ -1,7 +1,7 @@
 "use strict";
 // Học tiếng Anh: English lessons for Vietnamese speakers (same design as the "Bài học" app).
 // Public, general lesson content: plain JSON + MP3 in data/ (content-hashed names). Vietnamese UI, English content.
-const VERSION = 2;
+const VERSION = 3;
 const $ = (t, a = {}, ...kids) => { const e = document.createElement(t);
   for (const [k, v] of Object.entries(a)) { if (v == null || v === false) continue;
     if (k === "on") for (const [ev, f] of Object.entries(v)) e.addEventListener(ev, f);
@@ -160,6 +160,7 @@ function watchSW() {
     poke();
     document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") poke(); });
     window.addEventListener("focus", poke);
+    window.addEventListener("pageshow", poke);
   }).catch(() => {});
 }
 async function boot() {
@@ -173,10 +174,14 @@ async function route() {
   const h = location.hash.replace(/^#\/?/, "").split("/").filter(Boolean);
   if (h[0] === "d" && h[1]) return openLesson(h[1], h[2]);
   stopAudio(); CUR = null; return showLibrary(); }
+const trackOf = d => (INDEX && INDEX.lessons.find(l => l.date === d) || {}).track || "drive";
+/** «‹ Thư viện»: back to the library on the track of the lesson just left, scrolled to the top so the track switch is in view. */
+function backToLibrary() { libNav = { y: 0, track: trackOf(CUR.date) }; go("#/"); }
 function go(hash, replace) { if (replace) { history.replaceState(null, "", hash); route(); } else location.hash = hash; }
 
 // ---------------------------------------------------------------- library
 const stKey = d => "hta.s." + d;
+let libNav = null;   // { from, y, track } when the library is shown again via Back
 const TRACKS = [["start", "🌱 Người mới bắt đầu", "A0–A1 · 10 bài"], ["drive", "📘 Bài học từ Drive", "A1–A2 · 8 bài"]];
 function curTrack() { const t = LS.get("hta.track", null); if (t === "start" || t === "drive") return t;
   try { for (let i = 0; i < localStorage.length; i++) if (/^hta\.s\.bai-/.test(localStorage.key(i))) return "drive"; } catch (_) {} return "start"; }
@@ -189,8 +194,10 @@ async function showLibrary() {
   catch (e) { if (!INDEX) { appEl.innerHTML = ""; appEl.append($("p", { cls: "center mut" }, "Không tải được danh sách bài học. Hãy thử lại khi có mạng.")); return; } }
   if (CUR) return;
   appEl.innerHTML = "";
-  const list = $("div", { cls: "lib" }), tr = curTrack();
-  const sw = $("div", { cls: "trsw", role: "tablist" }, TRACKS.map(([id, label, sub]) => $("button", { cls: "trbtn" + (id === tr ? " on" : ""), "data-track": id, role: "tab", "aria-selected": String(id === tr), on: { click: () => { LS.set("hta.track", id); showLibrary(); } } }, $("b", {}, label), $("small", {}, sub))));
+  const list = $("div", { cls: "lib" });
+  let tr = curTrack();
+  if (libNav && libNav.track && (libNav.track === "start" || libNav.track === "drive")) { tr = libNav.track; LS.set("hta.track", tr); }
+  const sw = $("div", { cls: "trsw", role: "tablist" }, TRACKS.map(([id, label, sub]) => $("button", { cls: "trbtn" + (id === tr ? " on" : ""), "data-track": id, role: "tab", "aria-selected": String(id === tr), on: { click: () => { LS.set("hta.track", id); libNav = { y: 0, track: id }; showLibrary(); } } }, $("b", {}, label), $("small", {}, sub))));
   const lessons = INDEX.lessons.filter(l => (l.track || "drive") === tr);
   lessons.forEach((l, i) => { const st = lessonStats(l.date, l.nD);
     const pct = st && l.nD ? Math.round(100 * st.done / l.nD) : 0;
@@ -200,9 +207,14 @@ async function showLibrary() {
       $("div", {}, (l.grammar || []).map(g => $("span", { cls: "pill" }, g))),
       st ? $("div", { cls: "mut", style: "margin-top:6px" }, `Phần D: ${st.done}/${l.nD} câu`) : null,
       $("div", { cls: "prog" }, $("i", { style: `width:${pct}%` })))); });
-  appEl.append(sw, $("p", { cls: "mut", id: "trintro" }, tr === "start" ? `${lessons.length} bài cho người mới bắt đầu (A0–A1): câu ngắn, từ thông dụng, có hướng dẫn phát âm. Học theo thứ tự, bắt đầu từ Cơ bản 1.` : `${lessons.length} bài tiếng Anh cho người Việt đã biết một ít tiếng Anh, lấy theo các bài học trong Drive. Học theo thứ tự, bắt đầu từ Bài 1.`), list,
+  topEl.append(sw);
+  appEl.append($("p", { cls: "mut", id: "trintro" }, tr === "start" ? `${lessons.length} bài cho người mới bắt đầu (A0–A1): câu ngắn, từ thông dụng, có hướng dẫn phát âm. Học theo thứ tự, bắt đầu từ Cơ bản 1.` : `${lessons.length} bài tiếng Anh cho người Việt đã biết một ít tiếng Anh, lấy theo các bài học trong Drive. Học theo thứ tự, bắt đầu từ Bài 1.`), list,
     $("div", { cls: "foot mut" }, $("button", { cls: "ghost", on: { click: () => location.reload() } }, "🔄 Tải lại"),
-      $("div", { id: "ver-foot", cls: "ver" }, "Phiên bản " + VERSION))); }
+      $("div", { id: "ver-foot", cls: "ver" }, "Phiên bản " + VERSION)));
+  // back from a lesson: show the library where the learner left it; otherwise start at the top (v2 kept the lesson's scroll position, which hid the track switch)
+  const nav = libNav; libNav = null;
+  window.scrollTo(0, nav ? nav.y : 0);
+  syncHeadH(); }
 
 // ---------------------------------------------------------------- lesson
 let CUR = null;   // { date, L, S, tabs: {id: pane}, upd: [] }
@@ -241,7 +253,7 @@ function renderLesson() {
   topEl.innerHTML = "";
   const sgOk = !!(L.seg && L.seg.listening_normal);
   const tabs = TABS.filter(([id]) => (id !== "ngu-phap" || L.G) && (!["nghe-dan", "noi-theo"].includes(id) || sgOk) && (id !== "luyen-noi" || (L.speak && L.speak.length)) && (id !== "phat-am" || (L.pron && L.pron.length)));
-  topEl.append($("div", { cls: "bar" }, $("button", { cls: "ghost", id: "back", on: { click: () => go("#/") } }, "‹ Thư viện"), $("h1", {}, dateVi(date)), verBadge()),
+  topEl.append($("div", { cls: "bar" }, $("button", { cls: "ghost", id: "back", on: { click: backToLibrary } }, "‹ Thư viện"), $("h1", {}, dateVi(date)), verBadge()),
     $("nav", { cls: "tabs" }, tabs.map(([id, label]) => $("button", { cls: "tab", "data-tab": id, on: { click: () => go(`#/d/${date}/${id}`, true) } }, label))));
   appEl.innerHTML = "";
   const head = $("div", {}, $("h2", { style: "margin-top:.4em" }, L.listening.title), $("p", {}, L.topic), $("p", { cls: "mut" }, "Trình độ " + (L.level || "") + " · " + (L.track === "start" ? "Khoảng 35 phút" : "Khoảng 30 phút") + " · " + (L.times || "")));

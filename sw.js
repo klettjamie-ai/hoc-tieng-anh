@@ -3,8 +3,8 @@
 // Shell, navigations and data/index.json → network-first with {cache:'no-store'} so a stale index.html can never
 // stick around; falls back to this worker's cache when offline. Only caches named "hoctienganh-*" are touched
 // (the "Bài học" app lives on the same origin with its own "baihoc-*" caches).
-const C = "hoctienganh-v2";
-const SHELL = ["./", "index.html", "app.js?v=2", "style.css?v=2", "manifest.webmanifest?v=2", "icon-180.png?v=2", "icon-192.png?v=2", "icon-512.png?v=2", "icon-512-maskable.png?v=2", "favicon-32.png?v=2", "data/index.json"];
+const C = "hoctienganh-v3";
+const SHELL = ["./", "index.html", "app.js?v=3", "style.css?v=3", "manifest.webmanifest?v=3", "icon-180.png?v=3", "icon-192.png?v=3", "icon-512.png?v=3", "icon-512-maskable.png?v=3", "favicon-32.png?v=3", "data/index.json"];
 const net = r => fetch(r, { cache: "no-store" });
 
 self.addEventListener("install", e => {

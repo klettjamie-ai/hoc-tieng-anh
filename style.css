@@ -135,10 +135,11 @@ button.rec.on{background:#c33;color:#fff;border-color:transparent}
 .hide .line:not(.shown) .tr{display:none}
 details.trd summary{cursor:pointer;color:var(--acc2);font-size:.92em}
 .ipa{margin-left:8px;color:var(--mut,#6b7280);font-size:.92em;font-weight:400}
-.trsw{display:flex;gap:8px;margin:6px 0 10px}
-.trbtn{flex:1 1 0;display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;padding:10px 12px;min-height:56px;border-radius:14px;background:#fff;border:2px solid var(--bd)}
+.trsw{display:flex;gap:8px;max-width:720px;margin:0 auto;padding:2px 10px 8px;position:relative;z-index:1}
+.trbtn{flex:1 1 0;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:2px;text-align:left;padding:8px 12px;min-height:58px;border-radius:14px;background:#fff;border:2px solid var(--bd);margin:0;position:relative;touch-action:manipulation;-webkit-user-select:none;user-select:none}
+.trbtn *{pointer-events:none}
 .trbtn small{color:var(--mut,#6b7280);font-size:.82em}
-.trbtn.on{border-color:var(--acc);background:#eef4ff}
-.trbtn.on b{color:var(--acc)}
+.trbtn.on{border-color:var(--acc);background:var(--acc)}
+.trbtn.on b,.trbtn.on small{color:#fff}
 .prow{padding:8px 0;border-top:1px solid var(--bd)}
 .prow:first-of-type{border-top:0}
