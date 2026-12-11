@@ -1,7 +1,7 @@
 "use strict";
 // Học tiếng Anh: English lessons for Vietnamese speakers (same design as the "Bài học" app).
 // Public, general lesson content: plain JSON + MP3 in data/ (content-hashed names). Vietnamese UI, English content.
-const VERSION = 3;
+const VERSION = 4;
 const $ = (t, a = {}, ...kids) => { const e = document.createElement(t);
   for (const [k, v] of Object.entries(a)) { if (v == null || v === false) continue;
     if (k === "on") for (const [ev, f] of Object.entries(v)) e.addEventListener(ev, f);
@@ -208,8 +208,8 @@ async function showLibrary() {
       st ? $("div", { cls: "mut", style: "margin-top:6px" }, `Phần D: ${st.done}/${l.nD} câu`) : null,
       $("div", { cls: "prog" }, $("i", { style: `width:${pct}%` })))); });
   topEl.append(sw);
-  appEl.append($("p", { cls: "mut", id: "trintro" }, tr === "start" ? `${lessons.length} bài cho người mới bắt đầu (A0–A1): câu ngắn, từ thông dụng, có hướng dẫn phát âm. Học theo thứ tự, bắt đầu từ Cơ bản 1.` : `${lessons.length} bài tiếng Anh cho người Việt đã biết một ít tiếng Anh, lấy theo các bài học trong Drive. Học theo thứ tự, bắt đầu từ Bài 1.`), list,
-    $("div", { cls: "foot mut" }, $("button", { cls: "ghost", on: { click: () => location.reload() } }, "🔄 Tải lại"),
+  appEl.append($("p", { cls: "mut", id: "trintro" }, tr === "start" ? `${lessons.length} bài cho người mới bắt đầu (A0–A1): câu ngắn, từ thông dụng, có hướng dẫn phát âm. Học theo thứ tự, bắt đầu từ Cơ bản 1.` : `${lessons.length} bài tiếng Anh cho người Việt đã biết một ít tiếng Anh, lấy theo các bài học trong Drive. Học theo thứ tự, bắt đầu từ Bài 1.`), tr === "drive" ? $("button", { cls: "pri", id: "quickStart", on: { click: () => { LS.set("hta.track", "start"); go("#/d/nb-01"); } } }, "🌱 Mới bắt đầu học? Mở thẳng Cơ bản 1 ›") : null, list,
+    $("div", { cls: "foot mut" }, $("button", { cls: "ghost", id: "hardReload", on: { click: () => (window.HTA_hardReload || (() => location.reload()))() } }, "🔄 Cập nhật & tải lại"),
       $("div", { id: "ver-foot", cls: "ver" }, "Phiên bản " + VERSION)));
   // back from a lesson: show the library where the learner left it; otherwise start at the top (v2 kept the lesson's scroll position, which hid the track switch)
   const nav = libNav; libNav = null;
