@@ -4,7 +4,7 @@
 // stick around; falls back to this worker's cache when offline. Only caches named "hoctienganh-*" are touched
 // (the "Bài học" app lives on the same origin with its own "baihoc-*" caches).
 const C = "hoctienganh-v4";
-const SHELL = ["./", "index.html", "boot.js?v=4", "version.json", "app.js?v=4", "style.css?v=4", "manifest.webmanifest?v=4", "icon-180.png?v=4", "icon-192.png?v=4", "icon-512.png?v=4", "icon-512-maskable.png?v=4", "favicon-32.png?v=4", "data/index.json"];
+const SHELL = ["./", "index.html", "boot.js?v=4", "version.json", "app.js?v=4.1", "style.css?v=4", "manifest.webmanifest?v=4", "icon-180.png?v=4", "icon-192.png?v=4", "icon-512.png?v=4", "icon-512-maskable.png?v=4", "favicon-32.png?v=4", "data/index.json"];
 const net = r => fetch(r, { cache: "no-store" });
 
 self.addEventListener("install", e => {
