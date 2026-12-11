@@ -1,7 +1,7 @@
 "use strict";
 // Học tiếng Anh: English lessons for Vietnamese speakers (same design as the "Bài học" app).
 // Public, general lesson content: plain JSON + MP3 in data/ (content-hashed names). Vietnamese UI, English content.
-const VERSION = 1;
+const VERSION = 2;
 const $ = (t, a = {}, ...kids) => { const e = document.createElement(t);
   for (const [k, v] of Object.entries(a)) { if (v == null || v === false) continue;
     if (k === "on") for (const [ev, f] of Object.entries(v)) e.addEventListener(ev, f);
@@ -44,7 +44,7 @@ function lcsDiff(a, b) { const A = a.map(norm), B = b.map(norm), n = A.length, m
   while (i < n) out.push(["miss", a[i++]]); while (j < m) out.push(["extra", b[j++]]);
   return { ops: out, hit: T[0][0], total: n }; }
 const words = s => (s || "").split(/\s+/).map(w => w.replace(/^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu, "")).filter(Boolean);
-function dateVi(d) { const l = INDEX && INDEX.lessons.find(x => x.date === d); return l ? "Bài " + l.no : d; }
+function dateVi(d) { const l = INDEX && INDEX.lessons.find(x => x.date === d); return l ? (l.label || "Bài " + l.no) : d; }
 const fmtT = s => { s = Math.max(0, Math.round(s || 0)); return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0"); };
 
 // ---------------------------------------------------------------- audio (one shared element; decrypted tracks as blob URLs)
@@ -177,6 +177,9 @@ function go(hash, replace) { if (replace) { history.replaceState(null, "", hash)
 
 // ---------------------------------------------------------------- library
 const stKey = d => "hta.s." + d;
+const TRACKS = [["start", "🌱 Người mới bắt đầu", "A0–A1 · 10 bài"], ["drive", "📘 Bài học từ Drive", "A1–A2 · 8 bài"]];
+function curTrack() { const t = LS.get("hta.track", null); if (t === "start" || t === "drive") return t;
+  try { for (let i = 0; i < localStorage.length; i++) if (/^hta\.s\.bai-/.test(localStorage.key(i))) return "drive"; } catch (_) {} return "start"; }
 function lessonStats(d, nD) { const S = LS.get(stKey(d), null); if (!S) return null;
   const done = Object.values(S.D || {}).filter(x => x.done).length; return { done, nD, sent: S.sent }; }
 async function showLibrary() {
@@ -186,25 +189,27 @@ async function showLibrary() {
   catch (e) { if (!INDEX) { appEl.innerHTML = ""; appEl.append($("p", { cls: "center mut" }, "Không tải được danh sách bài học. Hãy thử lại khi có mạng.")); return; } }
   if (CUR) return;
   appEl.innerHTML = "";
-  const list = $("div", { cls: "lib" });
-  INDEX.lessons.forEach((l, i) => { const st = lessonStats(l.date, l.nD);
+  const list = $("div", { cls: "lib" }), tr = curTrack();
+  const sw = $("div", { cls: "trsw", role: "tablist" }, TRACKS.map(([id, label, sub]) => $("button", { cls: "trbtn" + (id === tr ? " on" : ""), "data-track": id, role: "tab", "aria-selected": String(id === tr), on: { click: () => { LS.set("hta.track", id); showLibrary(); } } }, $("b", {}, label), $("small", {}, sub))));
+  const lessons = INDEX.lessons.filter(l => (l.track || "drive") === tr);
+  lessons.forEach((l, i) => { const st = lessonStats(l.date, l.nD);
     const pct = st && l.nD ? Math.round(100 * st.done / l.nD) : 0;
     list.append($("div", { cls: "card", role: "link", tabindex: 0, "data-date": l.date, on: { click: () => go("#/d/" + l.date) } },
-      $("div", { cls: "date" }, $("span", {}, "Bài " + l.no + " · " + l.title), $("span", { cls: "pill" }, l.level)),
+      $("div", { cls: "date" }, $("span", {}, (l.label || "Bài " + l.no) + " · " + l.title), $("span", { cls: "pill" }, l.level)),
       $("div", { cls: "topic" }, l.topic),
       $("div", {}, (l.grammar || []).map(g => $("span", { cls: "pill" }, g))),
       st ? $("div", { cls: "mut", style: "margin-top:6px" }, `Phần D: ${st.done}/${l.nD} câu`) : null,
       $("div", { cls: "prog" }, $("i", { style: `width:${pct}%` })))); });
-  appEl.append($("p", { cls: "mut" }, `${INDEX.lessons.length} bài tiếng Anh cho người Việt, từ cơ bản. Học theo thứ tự, bắt đầu từ Bài 1.`), list,
+  appEl.append(sw, $("p", { cls: "mut", id: "trintro" }, tr === "start" ? `${lessons.length} bài cho người mới bắt đầu (A0–A1): câu ngắn, từ thông dụng, có hướng dẫn phát âm. Học theo thứ tự, bắt đầu từ Cơ bản 1.` : `${lessons.length} bài tiếng Anh cho người Việt đã biết một ít tiếng Anh, lấy theo các bài học trong Drive. Học theo thứ tự, bắt đầu từ Bài 1.`), list,
     $("div", { cls: "foot mut" }, $("button", { cls: "ghost", on: { click: () => location.reload() } }, "🔄 Tải lại"),
       $("div", { id: "ver-foot", cls: "ver" }, "Phiên bản " + VERSION))); }
 
 // ---------------------------------------------------------------- lesson
 let CUR = null;   // { date, L, S, tabs: {id: pane}, upd: [] }
-const TABS = [["tu-vung", "Từ vựng"], ["nghe", "Nghe"], ["nghe-dan", "Nghe dần"], ["noi-theo", "Nói theo"], ["ngu-phap", "Ngữ pháp"], ["dung-tu", "Dùng từ"], ["luyen-noi", "Luyện nói"], ["ket-qua", "Kết quả"]];
+const TABS = [["tu-vung", "Từ vựng"], ["phat-am", "Phát âm"], ["nghe", "Nghe"], ["nghe-dan", "Nghe dần"], ["noi-theo", "Nói theo"], ["ngu-phap", "Ngữ pháp"], ["dung-tu", "Dùng từ"], ["luyen-noi", "Luyện nói"], ["ket-qua", "Kết quả"]];
 async function openLesson(date, tab) {
   if (!CUR || CUR.date !== date) {
-    stopAudio(); AU.subs.clear();
+    flushSave(); stopAudio(); AU.subs.clear();
     if (!INDEX) { try { INDEX = await fetchJSON("index.json", { cache: "no-store" }); } catch (_) {} }
     const meta = INDEX && INDEX.lessons.find(l => l.date === date);
     if (!meta) { appEl.innerHTML = ""; appEl.append($("p", { cls: "center mut" }, "Không tìm thấy bài này."), $("button", { on: { click: () => go("#/") } }, "← Thư viện")); return; }
@@ -216,7 +221,7 @@ async function openLesson(date, tab) {
     CUR = { date, L, S: Object.assign({ C: {}, D: {}, E: {}, F: {}, G: {}, Gw: {}, dict: {}, q: {}, use: {}, kho: {}, sent: null, fade: {}, sh: {}, sp: {} }, LS.get(stKey(date), {})), tabs: {}, upd: [] };
     renderLesson();
     // fetch audio in the background so taps play instantly (listening first)
-    ["listening_normal", "listening_slow", "dictation", "vocab"].reduce((p, k) => p.then(() => L.audio[k] && trackUrl(k).catch(() => {})), Promise.resolve());
+    ["listening_normal", "listening_slow", "dictation", "vocab", "pron"].reduce((p, k) => p.then(() => L.audio[k] && trackUrl(k).catch(() => {})), Promise.resolve());
   }
   const valid = TABS.map(t => t[0]).filter(id => CUR.tabs[id]);
   if (!valid.includes(tab)) tab = CUR.S.tab && valid.includes(CUR.S.tab) ? CUR.S.tab : valid[0];
@@ -225,21 +230,24 @@ async function openLesson(date, tab) {
   const tb = topEl.querySelector(`.tab[data-tab="${tab}"]`); if (tb && tb.scrollIntoView) tb.scrollIntoView({ block: "nearest", inline: "nearest" });
   if (CUR.S.tab !== tab) { CUR.S.tab = tab; save(); window.scrollTo(0, 0); if (tab !== "tu-vung") pauseYG(); if (tab !== "noi-theo") { shCancel(); } if (REC.mr) recStop(); }
 }
-let saveT; function save() { clearTimeout(saveT); const c = CUR; saveT = setTimeout(() => c && LS.set(stKey(c.date), c.S), 150); }
+let saveT, saveC = null;
+function flushSave() { clearTimeout(saveT); if (saveC) { LS.set(stKey(saveC.date), saveC.S); saveC = null; } }
+function save() { if (saveC && saveC !== CUR) flushSave(); clearTimeout(saveT); saveC = CUR; saveT = setTimeout(flushSave, 150); }
+addEventListener("pagehide", flushSave); document.addEventListener("visibilitychange", () => { if (document.visibilityState === "hidden") flushSave(); });
 function upd() { save(); CUR.upd.forEach(f => f()); }
 
 function renderLesson() {
   const { L, date } = CUR;
   topEl.innerHTML = "";
   const sgOk = !!(L.seg && L.seg.listening_normal);
-  const tabs = TABS.filter(([id]) => (id !== "ngu-phap" || L.G) && (!["nghe-dan", "noi-theo"].includes(id) || sgOk) && (id !== "luyen-noi" || (L.speak && L.speak.length)));
+  const tabs = TABS.filter(([id]) => (id !== "ngu-phap" || L.G) && (!["nghe-dan", "noi-theo"].includes(id) || sgOk) && (id !== "luyen-noi" || (L.speak && L.speak.length)) && (id !== "phat-am" || (L.pron && L.pron.length)));
   topEl.append($("div", { cls: "bar" }, $("button", { cls: "ghost", id: "back", on: { click: () => go("#/") } }, "‹ Thư viện"), $("h1", {}, dateVi(date)), verBadge()),
     $("nav", { cls: "tabs" }, tabs.map(([id, label]) => $("button", { cls: "tab", "data-tab": id, on: { click: () => go(`#/d/${date}/${id}`, true) } }, label))));
   appEl.innerHTML = "";
-  const head = $("div", {}, $("h2", { style: "margin-top:.4em" }, L.listening.title), $("p", {}, L.topic), $("p", { cls: "mut" }, "Trình độ " + (L.level || "") + " · Khoảng 30 phút · " + (L.times || "")));
+  const head = $("div", {}, $("h2", { style: "margin-top:.4em" }, L.listening.title), $("p", {}, L.topic), $("p", { cls: "mut" }, "Trình độ " + (L.level || "") + " · " + (L.track === "start" ? "Khoảng 35 phút" : "Khoảng 30 phút") + " · " + (L.times || "")));
   appEl.append(head);
   for (const [id] of tabs) { const pane = $("section", { cls: "tabpane", "data-pane": id, hidden: true }); CUR.tabs[id] = pane; appEl.append(pane); }
-  vocabTab(CUR.tabs["tu-vung"]); listenTab(CUR.tabs["nghe"]); if (CUR.tabs["nghe-dan"]) fadeTab(CUR.tabs["nghe-dan"]); if (CUR.tabs["noi-theo"]) shadowTab(CUR.tabs["noi-theo"]);
+  vocabTab(CUR.tabs["tu-vung"]); if (CUR.tabs["phat-am"]) pronTab(CUR.tabs["phat-am"]); listenTab(CUR.tabs["nghe"]); if (CUR.tabs["nghe-dan"]) fadeTab(CUR.tabs["nghe-dan"]); if (CUR.tabs["noi-theo"]) shadowTab(CUR.tabs["noi-theo"]);
   if (L.G) grammarTab(CUR.tabs["ngu-phap"]);
   useTab(CUR.tabs["dung-tu"]); if (CUR.tabs["luyen-noi"]) speakTab(CUR.tabs["luyen-noi"]); resultTab(CUR.tabs["ket-qua"]);
   const nextBtn = (pane, i) => { const nx = tabs[i + 1]; if (nx) pane.append($("div", { style: "text-align:right;margin-top:18px" }, $("button", { cls: "pri", on: { click: () => go(`#/d/${date}/${nx[0]}`, true) } }, `Tiếp: ${nx[1]} ›`))); };
@@ -385,7 +393,7 @@ function vocabTab(pane) { const { L, S } = CUR; const vs = (L.seg && L.seg.vocab
     $("div", { cls: "card" }, L.vocab_script.map((r, i) => $("div", { cls: "vrow" }, $("span", { cls: "n" }, i + 1), $("div", { cls: "body" }, $("div", { cls: "w" }, r.w), r.ex ? $("div", { cls: "ex" }, r.ex) : null))))));
   const table = (rows, yg) => $("div", { cls: "card" }, rows.map(r => { const sg = segOf(r.w);
     return $("div", { cls: "vrow", "data-word": r.w }, $("span", { cls: "n" }, r.n), $("div", { cls: "body" },
-      $("div", {}, $("span", { cls: "w" }, r.w), sg ? segBtn("vocab", sg.w, "▶", "Nghe từ", "vw:" + r.n) : null, yg ? ygButtons(r.w) : null),
+      $("div", {}, $("span", { cls: "w" }, r.w), r.ipa ? $("span", { cls: "ipa" }, r.ipa) : null, sg ? segBtn("vocab", sg.w, "▶", "Nghe từ", "vw:" + r.n) : null, yg ? ygButtons(r.w) : null),
       L.has_defs && r.def ? $("div", { cls: "def" }, r.def) : null,
       r.ex ? $("div", { cls: "ex" }, $("i", {}, r.ex), sg && sg.ex ? segBtn("vocab", sg.ex, "▶", "Nghe câu ví dụ", "ve:" + r.n) : null) : null,
       yg ? clipBlock(r, L) : null)); }));
@@ -487,6 +495,15 @@ function khoBox() { const line = $("div", { cls: "khoLine" }), info = $("div", {
   CUR.upd.push(paint); paint(); return box; }
 
 // ---- Phần 2 · Nghe hiểu (+ chép chính tả)
+function pronTab(pane) { const { L } = CUR, ps = (L.seg && L.seg.pron) || [];
+  pane.append($("h2", {}, "Phát âm: những âm khó với người Việt"));
+  pane.append($("p", { cls: "mut" }, "Nghe từng ví dụ (▶), nói theo, rồi bấm 🎙 để ghi âm và nghe lại giọng của bạn. Chỉ cần 5 phút."));
+  pane.append(player("pron", "🎧 Nghe tất cả ví dụ phát âm") || "");
+  L.pron.forEach((t, ti) => pane.append($("div", { cls: "card pron", "data-pron": ti },
+    $("h3", { style: "margin-top:0" }, t.t), $("p", {}, t.vi),
+    t.ex.map(x => $("div", { cls: "prow" }, $("div", {}, $("span", { cls: "w" }, x.w), x.ipa ? $("span", { cls: "ipa" }, x.ipa) : null,
+        segBtn("pron", ps[x.i], "▶", "Nghe", "pr:" + x.i), recWidget("pr:" + x.i)),
+      x.note ? $("div", { cls: "mut small" }, x.note) : null))))); }
 function listenTab(pane) { const { L, S } = CUR, LI = L.listening, R = L.rich || {}, sg = L.seg || {};
   pane.append($("h2", {}, "Phần 2 · Nghe hiểu"));
   if (LI.title) H(pane, LI.title);
@@ -498,7 +515,7 @@ function listenTab(pane) { const { L, S } = CUR, LI = L.listening, R = L.rich ||
   LI.questions.forEach((q, i) => { const ta = $("textarea", { placeholder: "Câu trả lời của bạn…", "data-q": i }); ta.value = S.q[i] || "";
     ta.addEventListener("input", () => { S.q[i] = ta.value; save(); });
     const [rb, rbox] = revealBtn("Xem câu trả lời mẫu", q.a);
-    pane.append($("div", { cls: "card" }, $("div", {}, $("b", {}, (i + 1) + ". "), q.q), ta, rb, rbox)); });
+    pane.append($("div", { cls: "card" }, $("div", {}, $("b", {}, (i + 1) + ". "), q.q), q.vi ? $("div", { cls: "mut small" }, "🇻🇳 " + q.vi) : null, ta, rb, rbox)); });
   H(pane, "Nghe cả bài");
   pane.append(player("listening_normal", "🎧 Tốc độ bình thường") || "", player("listening_slow", "🐢 Bản chậm (80%)") || "");
   // story, line by line
@@ -758,7 +775,9 @@ function resultTab(pane) { const { L, S } = CUR;
     if (CUR.tabs["noi-theo"]) rows.push(["Nói theo (câu đã nói theo)", `${Object.keys(S.sh.done || {}).length}/${L.listening.lines.length}`]);
     if (L.speak && L.speak.length) rows.push(["Luyện nói (đề đã trả lời)", `${L.speak.filter((x, i) => S.sp[i] && (S.sp[i].t || "").trim()).length}/${L.speak.length}`]);
     tbl.append(...rows.map(r => $("tr", {}, $("td", {}, r[0]), $("td", {}, r[1])))); });
-  pane.append($("div", { cls: "foot" }, $("button", { cls: "ghost", on: { click: () => { if (confirm("Xoá mọi câu trả lời của bài này và làm lại từ đầu?")) { LS.del(stKey(CUR.date)); const d = CUR.date; CUR = null; openLesson(d, "tu-vung"); } } } }, "↺ Làm lại bài này"))); }
+  const nx = L.track === "start" && INDEX && INDEX.lessons.filter(l => l.track === "start").find(l => l.no === L.no + 1);
+  if (nx) pane.append($("div", { style: "text-align:center;margin-top:14px" }, $("button", { cls: "pri", id: "nextLesson", on: { click: () => go("#/d/" + nx.date + "/tu-vung") } }, `Bài tiếp theo: ${nx.label} · ${nx.title} ›`)));
+  pane.append($("div", { cls: "foot" }, $("button", { cls: "ghost", on: { click: () => { if (confirm("Xoá mọi câu trả lời của bài này và làm lại từ đầu?")) { clearTimeout(saveT); saveC = null; LS.del(stKey(CUR.date)); const d = CUR.date; CUR = null; openLesson(d, "tu-vung"); } } } }, "↺ Làm lại bài này"))); }
 
 window.__test = { VERSION, watchSW, fadeParts, SH, REC, norm, checkWord, accepted, hintOf, lcsDiff, words, ygQueries, ygUrl, ytUrl, khoMsg: () => CUR && khoMsg(), cur: () => CUR, AP, AU };
 boot();
